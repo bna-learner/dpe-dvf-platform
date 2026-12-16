@@ -349,8 +349,8 @@ with st.expander("Méthodologie et limites"):
 - **Département** : celui du géocodage de l'adresse (BAN) ; à défaut, déduit du code postal
   saisi par le diagnostiqueur (part indiquée en haut de page).
 - **Médianes approchées** (`approx_percentile` d'Athena).
-- **Fraîcheur** : la base de l'ADEME est publiée chaque mardi ; les données sont mises à jour
-  le jour même.
+- **Fraîcheur** : la base de l'ADEME est publiée en général chaque semaine ; les données sont
+  mises à jour automatiquement après chaque publication, en général dans la journée.
 - **Représentativité** : la base ne couvre que les DPE établis, pas l'ensemble du parc.
 """
     )

@@ -1,4 +1,4 @@
-"""Extraction d'une photographie de la base complète des DPE (ADR-0005).
+"""Extraction d'une photographie de la base complète des DPE.
 
 Une ligne par DPE de logement (modèles 1, 2 et 3), désactivés compris, avec des valeurs
 brutes. Les tables rattachées au DPE sont co-partitionnées en fichiers part-0 à part-f
@@ -69,7 +69,7 @@ def lister_fichiers(definition: str, prefixes: str = PREFIXES) -> dict[str, str]
     return fichiers
 
 
-def _definition(con: duckdb.DuckDBPyConnection, table: str) -> str:
+def definition_vue(con: duckdb.DuckDBPyConnection, table: str) -> str:
     lignes = con.execute(
         "SELECT sql FROM duckdb_views() WHERE database_name = 'ademe' AND view_name = ?",
         [table],
@@ -236,7 +236,7 @@ def extraire_instantane(
                 con.execute(f"ATTACH {_litteral(base)} AS ademe (READ_ONLY)")
 
                 fichiers = {
-                    table: lister_fichiers(_definition(con, table), prefixes)
+                    table: lister_fichiers(definition_vue(con, table), prefixes)
                     for table in TABLES_PARTITIONNEES
                 }
                 _etape_a(con, fichiers, etape_a, prefixes)
