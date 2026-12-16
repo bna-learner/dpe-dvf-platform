@@ -2,8 +2,11 @@ name: Base complète DPE
 
 on:
   schedule:
-    - cron: "23 6 * * 2" # chaque mardi à 6 h 23 UTC, après la publication de l'ADEME
-  workflow_dispatch:
+    # Chaque jour : GitHub retarde souvent les exécutions planifiées (jusqu'à 21 h mesurées)
+    # et l'ADEME peut publier un autre jour. Le job ne travaille que s'il trouve une
+    # publication pas encore photographiée.
+    - cron: "41 2 * * *"
+  workflow_dispatch: # recalcule toujours la photographie de la dernière publication
 
 permissions:
   contents: read
@@ -26,7 +29,7 @@ jobs:
 
     steps:
       - name: Récupérer le code
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
       - name: Installer uv
         uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
@@ -37,7 +40,7 @@ jobs:
         run: uv sync --locked --no-dev
 
       - name: S'authentifier auprès d'AWS (OIDC)
-        uses: aws-actions/configure-aws-credentials@v6.2.4
+        uses: aws-actions/configure-aws-credentials@cbe3b392738ccf3f987d68400dafcf4b0624a56c # v6.2.4
         with:
           role-to-assume: ${{ vars.AWS_ROLE_INGESTION_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -45,11 +48,29 @@ jobs:
           role-session-name: base-complete-${{ github.run_id }}
           mask-aws-account-id: true
 
-      - name: Fixer la date de la photographie
+      - name: Dater la photographie par la publication de l'ADEME
         id: date
-        run: echo "jour=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+        run: |
+          jour=$(uv run dpe-date-publication)
+          echo "jour=$jour" >> "$GITHUB_OUTPUT"
+          age=$(( ( $(date -u +%s) - $(date -u -d "$jour" +%s) ) / 86400 ))
+          if [ "$age" -gt 8 ]; then
+            echo "::warning::Dernière publication de l'ADEME : $jour, il y a $age jours"
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "Lancement manuel : photographie du $jour recalculée"
+            echo "a_faire=true" >> "$GITHUB_OUTPUT"
+          elif aws s3 ls "s3://$BUCKET_BRONZE/base_complete/instantanes/date_instantane=$jour/" \
+              | grep -q .; then
+            echo "Publication du $jour déjà photographiée : rien à faire"
+            echo "a_faire=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nouvelle publication du $jour : photographie à faire"
+            echo "a_faire=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Récupérer la photographie précédente
+        if: steps.date.outputs.a_faire == 'true'
         env:
           JOUR: ${{ steps.date.outputs.jour }}
         run: |
@@ -66,11 +87,13 @@ jobs:
           fi
 
       - name: Extraire, comparer, transformer
+        if: steps.date.outputs.a_faire == 'true'
         env:
           JOUR: ${{ steps.date.outputs.jour }}
         run: uv run dpe-base-complete --date "$JOUR"
 
       - name: Publier bronze sur S3
+        if: steps.date.outputs.a_faire == 'true'
         env:
           JOUR: ${{ steps.date.outputs.jour }}
         run: |
@@ -80,6 +103,7 @@ jobs:
           done
 
       - name: Publier silver sur S3 (données, puis manifestes)
+        if: steps.date.outputs.a_faire == 'true'
         run: |
           aws s3 sync "$DPE_DVF_DOSSIER_BASE_COMPLETE/silver" "s3://$BUCKET_SILVER/" \
             --exclude "*_manifest.json"
@@ -87,6 +111,7 @@ jobs:
             --exclude "*" --include "*_manifest.json"
 
       - name: Matérialiser gold
+        if: steps.date.outputs.a_faire == 'true'
         env:
           DPE_DVF_BUCKET_GOLD: ${{ vars.BUCKET_GOLD }}
         run: uv run dpe-gold

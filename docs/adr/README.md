@@ -32,4 +32,5 @@ Les statuts possibles: Proposé, Accepté, Déprécié, Remplacé par ADR-NNNN
 | [0002](0002-strategie-de-branches.md) | Stratégie de branches et d'intégration| Accepté |
 | [0003](0003-acces-du-dashboard-aux-donnees-gold.md) | Accès du dashboard aux données gold | Accepté |
 | [0004](0004-strategie-d-ingestion.md) | Stratégie d'ingestion des DPE | Partiellement remplacé par l'ADR-0005 |
-| [000](0005-source-et-stockage-de-l-historique.md) | Source et stockage de l'historique des DPE | Accepté |
+| [0005](0005-source-et-stockage-de-l-historique.md) | Source et stockage de l'historique des DPE | Accepté |
+| [0006](0006-declenchement-de-la-base-complete.md) | Déclenchement et datation de la photographie de la base complète | Accepté |
