@@ -7,6 +7,13 @@ on:
     # publication pas encore photographiée.
     - cron: "41 2 * * *"
   workflow_dispatch: # recalcule toujours la photographie de la dernière publication
+    inputs:
+      seuil_modifications:
+        description: >-
+          Part maximale de DPE modifiés (0.10 = 10 %). À relever uniquement après
+          vérification d'un recalcul de masse par l'ADEME.
+        required: false
+        default: "0.10"
 
 permissions:
   contents: read
@@ -90,7 +97,12 @@ jobs:
         if: steps.date.outputs.a_faire == 'true'
         env:
           JOUR: ${{ steps.date.outputs.jour }}
-        run: uv run dpe-base-complete --date "$JOUR"
+          SEUIL_MODIFICATIONS: ${{ inputs.seuil_modifications || '0.10' }}
+        run: |
+          if [ "$SEUIL_MODIFICATIONS" != "0.10" ]; then
+            echo "::warning::Seuil de modifications relevé à $SEUIL_MODIFICATIONS pour cette exécution"
+          fi
+          uv run dpe-base-complete --date "$JOUR" --seuil-modifications "$SEUIL_MODIFICATIONS"
 
       - name: Publier bronze sur S3
         if: steps.date.outputs.a_faire == 'true'

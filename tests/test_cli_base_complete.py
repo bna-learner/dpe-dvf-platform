@@ -84,6 +84,16 @@ def test_comparaison_a_la_photographie_precedente(tmp_path: Path, appels: Journa
     assert silver["racine_silver"] == tmp_path / "silver"
 
 
+def test_le_seuil_de_modifications_est_transmis_a_la_comparaison(
+    tmp_path: Path, appels: Journal
+) -> None:
+    executer_chaine(JOUR, tmp_path, "base.duckdb")
+    executer_chaine(JOUR, tmp_path, "base.duckdb", seuil_modifications=0.95)
+
+    assert appels[1][1]["seuil_modifications"] == 0.10
+    assert appels[4][1]["seuil_modifications"] == 0.95
+
+
 def test_main_transmet_la_date_et_la_configuration(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -94,6 +104,18 @@ def test_main_transmet_la_date_et_la_configuration(
     assert cli.main(["--date", "2026-11-24"]) == 0
     assert journal[0][1]["jour"] == JOUR
     assert journal[0][1]["racine"] == tmp_path
+    assert journal[0][1]["seuil_modifications"] == 0.10
+
+
+def test_main_transmet_un_seuil_de_modifications_releve(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    journal: Journal = []
+    monkeypatch.setattr(cli, "executer_chaine", enregistreur(journal, "chaine"))
+    monkeypatch.setenv("DPE_DVF_DOSSIER_BASE_COMPLETE", str(tmp_path))
+
+    assert cli.main(["--date", "2026-11-24", "--seuil-modifications", "0.95"]) == 0
+    assert journal[0][1]["seuil_modifications"] == 0.95
 
 
 def test_main_renvoie_1_si_la_chaine_echoue(

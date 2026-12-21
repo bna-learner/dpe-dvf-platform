@@ -41,8 +41,21 @@ def instantane_precedent(dossier_instantanes: Path, jour: date) -> Path | None:
     return max(candidats)[1] if candidats else None
 
 
-def executer_chaine(jour: date, racine: Path, base: str, memoire_max: str = "8GB") -> None:
-    """Extrait la photographie du jour, la compare à la précédente, puis produit silver."""
+SEUIL_MODIFICATIONS = 0.10
+
+
+def executer_chaine(
+    jour: date,
+    racine: Path,
+    base: str,
+    memoire_max: str = "8GB",
+    seuil_modifications: float = SEUIL_MODIFICATIONS,
+) -> None:
+    """Extrait la photographie du jour, la compare à la précédente, puis produit silver.
+
+    `seuil_modifications` ne se relève qu'à la main, après vérification : par exemple quand
+    l'ADEME recalcule toutes les consommations après un changement de méthode du DPE.
+    """
     instantanes = racine / "bronze" / "instantanes"
     precedent = instantane_precedent(instantanes, jour)
     nouveau = instantanes / f"{PARTITION}{jour.isoformat()}"
@@ -58,6 +71,7 @@ def executer_chaine(jour: date, racine: Path, base: str, memoire_max: str = "8GB
         ancien=str(precedent / "*.parquet") if precedent else None,
         sortie=racine / "bronze" / "changements" / nouveau.name / "changements.parquet",
         date_instantane=jour,
+        seuil_modifications=seuil_modifications,
     )
     transformer_photographie(
         photographie=str(nouveau / "*.parquet"),
@@ -81,6 +95,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=None,
         help="Date de la photographie (AAAA-MM-JJ). Par défaut : aujourd'hui, en UTC.",
     )
+    parser.add_argument(
+        "--seuil-modifications",
+        type=float,
+        default=SEUIL_MODIFICATIONS,
+        help=(
+            "Part maximale de DPE modifiés au-delà de laquelle la chaîne s'arrête "
+            f"(défaut : {SEUIL_MODIFICATIONS}). À relever uniquement après vérification."
+        ),
+    )
     args = parser.parse_args(argv)
     jour: date = args.date or datetime.now(UTC).date()
 
@@ -91,6 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             racine=settings.dossier_base_complete,
             base=settings.base_complete_url,
             memoire_max=settings.duckdb_memoire_max,
+            seuil_modifications=args.seuil_modifications,
         )
     except (ExtractionError, ComparaisonError):
         logger.exception("Chaîne de la base complète interrompue")
