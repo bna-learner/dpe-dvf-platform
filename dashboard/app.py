@@ -349,6 +349,12 @@ with st.expander("Méthodologie et limites"):
 - **Département** : celui du géocodage de l'adresse (BAN) ; à défaut, déduit du code postal
   saisi par le diagnostiqueur (part indiquée en haut de page).
 - **Médianes approchées** (`approx_percentile` d'Athena).
+- **Coefficient de l'électricité** : en décembre 2026, l'ADEME a recalculé tous les DPE avec le
+  coefficient de conversion de l'électricité applicable au 1er janvier 2027 (1,7 au lieu de 1,9).
+  Les consommations baissent, surtout dans les logements chauffés à l'électricité : 1,9 million
+  de DPE de logements existants gagnent une classe sans travaux, dont 197 398 sortent du statut
+  de passoire (F vers E) et 92 395 passent de G à F. La part de passoires parmi les logements
+  existants est passée de 9,8 % à 8,5 %.
 - **Fraîcheur** : la base de l'ADEME est publiée en général chaque semaine ; les données sont
   mises à jour automatiquement après chaque publication, en général dans la journée.
 - **Représentativité** : la base ne couvre que les DPE établis, pas l'ensemble du parc.
