@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -187,6 +188,35 @@ def test_une_photographie_incoherente_n_est_jamais_ecrite(
 
     assert not sortie.exists()
     assert not (tmp_path / "instantane.tmp").exists()
+
+
+def test_le_message_d_echec_detaille_les_dpe_incomplets(tmp_path: Path) -> None:
+    with pytest.raises(ExtractionError) as erreur:
+        extraire_instantane(
+            fausse_base(tmp_path, sans_ep_pour=B), tmp_path / "instantane", prefixes=PREFIXES
+        )
+
+    assert "1 DPE actifs incomplets (étiquette énergie : 1)" in str(erreur.value)
+    assert "exemples : DPE-B" in str(erreur.value)
+
+
+def test_quelques_dpe_incomplets_sous_le_seuil_sont_signales_sans_bloquer(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Un DPE incomplet sur deux actifs passe avec un seuil de 60 %, et il est signalé."""
+    sortie = tmp_path / "instantane"
+
+    with caplog.at_level(logging.WARNING):
+        bilan = extraire_instantane(
+            fausse_base(tmp_path, sans_ep_pour=B),
+            sortie,
+            prefixes=PREFIXES,
+            seuil_incomplets=0.6,
+        )
+
+    assert bilan.nb_actifs == 2
+    assert lire(sortie)["DPE-B"]["classe_bilan_dpe"] is None
+    assert "1 DPE actifs incomplets (étiquette énergie : 1) ; exemples : DPE-B" in caplog.text
 
 
 def test_une_vue_absente_arrete_l_extraction(tmp_path: Path) -> None:
