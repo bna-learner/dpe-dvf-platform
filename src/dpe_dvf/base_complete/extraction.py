@@ -32,6 +32,13 @@ TABLES_PARTITIONNEES = (
     "dpe_t_adresse",
 )
 MODELES_LOGEMENT = "1, 2, 3"
+SEUIL_INCOMPLETS = 0.0001  # 0,01 % des DPE actifs
+VALEURS_ATTENDUES = {
+    "classe_bilan_dpe": "étiquette énergie",
+    "classe_emission_ges": "étiquette GES",
+    "type_batiment": "type de bâtiment",
+    "statut_geocodage": "statut de géocodage",
+}
 
 
 class ExtractionError(Exception):
@@ -183,25 +190,62 @@ def _etape_b(
         logger.info("Étape B : fichier part-%s joint", q)
 
 
-def _controler(con: duckdb.DuckDBPyConnection, dossier: Path) -> tuple[int, int, int]:
-    """Vérifie la photographie ; renvoie le nombre de DPE, d'actifs et de remplacés."""
-    nb_lignes, nb_dpe, nb_actifs, nb_incomplets, nb_remplaces = con.execute(f"""
+def _controler(
+    con: duckdb.DuckDBPyConnection, dossier: Path, seuil_incomplets: float
+) -> tuple[int, int, int]:
+    """Vérifie la photographie ; renvoie le nombre de DPE, d'actifs et de remplacés.
+
+    Un DPE actif est incomplet s'il lui manque une valeur que toute jointure correcte
+    fournit. Quelques DPE incomplets peuvent venir de la source (120 DPE de 2022 sans
+    étiquette énergie dans la publication de décembre 2026) : ils sont signalés et
+    conservés. Au-delà de `seuil_incomplets`, en part des DPE actifs, c'est une jointure
+    cassée : l'extraction échoue.
+    """
+    photographie = (
+        f"read_parquet({_litteral(str(dossier / '*.parquet'))}, hive_partitioning = false)"
+    )
+    actif = "NOT desactive AND NOT suppression_en_cours"
+    incomplet = " OR ".join(f"{colonne} IS NULL" for colonne in VALEURS_ATTENDUES)
+    manquants = ", ".join(
+        f"count_if({actif} AND {colonne} IS NULL)" for colonne in VALEURS_ATTENDUES
+    )
+    nb_lignes, nb_dpe, nb_actifs, nb_remplaces, nb_incomplets, *nb_manquants = con.execute(
+        f"""
         SELECT
             count(*),
             count(DISTINCT numero_dpe),
-            count_if(NOT desactive AND NOT suppression_en_cours),
-            count_if(NOT desactive AND NOT suppression_en_cours
-                     AND (classe_bilan_dpe IS NULL OR classe_emission_ges IS NULL
-                          OR type_batiment IS NULL OR statut_geocodage IS NULL)),
-            count_if(numero_dpe_remplacant IS NOT NULL)
-        FROM read_parquet({_litteral(str(dossier / "*.parquet"))}, hive_partitioning = false)
-    """).fetchall()[0]
+            count_if({actif}),
+            count_if(numero_dpe_remplacant IS NOT NULL),
+            count_if({actif} AND ({incomplet})),
+            {manquants}
+        FROM {photographie}
+        """
+    ).fetchall()[0]
     if nb_lignes == 0:
         raise ExtractionError("Photographie vide")
     if nb_lignes != nb_dpe:
         raise ExtractionError(f"{nb_lignes - nb_dpe} lignes en double dans la photographie")
     if nb_incomplets:
-        raise ExtractionError(f"{nb_incomplets} DPE actifs incomplets : jointure à vérifier")
+        exemples = con.execute(
+            f"""
+            SELECT numero_dpe FROM {photographie}
+            WHERE {actif} AND ({incomplet})
+            ORDER BY numero_dpe
+            LIMIT 5
+            """
+        ).fetchall()
+        detail = ", ".join(
+            f"{libelle} : {nombre}"
+            for libelle, nombre in zip(VALEURS_ATTENDUES.values(), nb_manquants, strict=True)
+            if nombre
+        )
+        message = (
+            f"{nb_incomplets} DPE actifs incomplets ({detail}) ; "
+            f"exemples : {', '.join(str(ligne[0]) for ligne in exemples)}"
+        )
+        if nb_incomplets > seuil_incomplets * nb_actifs:
+            raise ExtractionError(f"{message} ; au-delà du seuil, jointure à vérifier")
+        logger.warning(message)
     return int(nb_dpe), int(nb_actifs), int(nb_remplaces)
 
 
@@ -210,6 +254,7 @@ def extraire_instantane(
     sortie: Path,
     memoire_max: str = "8GB",
     prefixes: str = PREFIXES,
+    seuil_incomplets: float = SEUIL_INCOMPLETS,
 ) -> BilanExtraction:
     """Extrait une photographie de la base complète dans le dossier `sortie`.
 
@@ -242,7 +287,7 @@ def extraire_instantane(
                 _etape_a(con, fichiers, etape_a, prefixes)
                 _remplacants(con, etape_a, remplacants)
                 _etape_b(con, fichiers["dpe_t_adresse"], etape_a, remplacants, temporaire, prefixes)
-                nb_dpe, nb_actifs, nb_remplaces = _controler(con, temporaire)
+                nb_dpe, nb_actifs, nb_remplaces = _controler(con, temporaire, seuil_incomplets)
             finally:
                 con.close()
     except BaseException:
