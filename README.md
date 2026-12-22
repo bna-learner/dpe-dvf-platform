@@ -66,7 +66,7 @@ En une seule requête, l'extraction dépassait 24,8 Go de mémoire et échouait.
 Conserver toutes les photographies coûterait environ 86 Go par an. Chacune est comparée à la précédente avec une empreinte par ligne, et seuls les DPE ajoutés, modifiés ou disparus sont conservés dans la durée.
 
 **4. Arrêter la chaîne plutôt que publier un chiffre douteux.**
-Au-delà de 1 % de DPE disparus ou de 10 % de DPE modifiés, rien n'est publié. Ce second seuil est né d'un bug : DuckDB lisait la date du dossier comme une colonne, ce qui avait produit 19,5 millions de fausses modifications. En décembre 2026, il a arrêté la chaîne sur 17,5 millions de modifications, bien réelles cette fois : l'ADEME avait recalculé sa base avec un nouveau coefficient pour l'électricité. Le seuil ne se relève qu'à la main, pour une exécution, après vérification.
+Au-delà de 1 % de DPE disparus ou de 10 % de DPE modifiés, rien n'est publié. Ce second seuil est né d'un bug : DuckDB lisait la date du dossier comme une colonne, ce qui avait produit 19,5 millions de fausses modifications. En décembre 2026, il a arrêté la chaîne sur 17,5 millions de modifications, bien réelles cette fois : l'ADEME avait recalculé sa base avec un nouveau coefficient pour l'électricité. Le seuil ne se relève qu'à la main, pour une exécution, après vérification ([ADR-0007](docs/adr/0007-garde-fous-de-la-base-complete.md)).
 
 **5. Dater une photographie par sa publication, pas par l'horloge.**
 Quatre mardis sur quatre, GitHub a lancé le job avec 11 h 30 à 21 h de retard, et une photographie a été enregistrée au mauvais jour. La date vient maintenant des fichiers de l'ADEME : une exécution en retard ou en double ne refait rien ([ADR-0006](docs/adr/0006-declenchement-de-la-base-complete.md)).
@@ -184,7 +184,7 @@ terraform plan
 
 - **Historique des versions** de chaque DPE, construit à partir des changements conservés dans bronze.
 - **Valeurs foncières (DVF)** : rapprochement DPE ↔ ventes, pour mesurer la « valeur verte » d'un logement.
-- **Industrialisation** : dbt avec l'arrivée de DVF, pour des modèles qui dépendent les uns des autres ; Airflow pour orchestrer des sources aux rythmes différents (base DPE vérifiée chaque jour, DVF publiée quelques fois par an) ; Spark pour les documents de diagnostic et d'audit, et un banc d'essai Spark contre DuckDB sur le rapprochement DPE ↔ ventes. Chaque outil entre avec un ADR qui justifie son arrivée.
+- **Industrialisation** : dbt avec l'arrivée de DVF, pour des modèles qui dépendent les uns des autres ; Airflow pour orchestrer des sources aux rythmes différents (base DPE vérifiée chaque jour, DVF publiée quelques fois par an) ; Spark, sur Databricks, pour les documents de diagnostic et d'audit, et un banc d'essai Spark contre DuckDB sur le rapprochement DPE ↔ ventes. Chaque outil entre avec un ADR qui justifie son arrivée.
 - **IA générative** : recommandations de travaux de rénovation, appuyées sur les bouquets de travaux des DPE.
 
 ## Données
