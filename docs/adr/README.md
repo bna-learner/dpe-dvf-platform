@@ -34,3 +34,4 @@ Les statuts possibles: Proposé, Accepté, Déprécié, Remplacé par ADR-NNNN
 | [0004](0004-strategie-d-ingestion.md) | Stratégie d'ingestion des DPE | Partiellement remplacé par l'ADR-0005 |
 | [0005](0005-source-et-stockage-de-l-historique.md) | Source et stockage de l'historique des DPE | Accepté |
 | [0006](0006-declenchement-de-la-base-complete.md) | Déclenchement et datation de la photographie de la base complète | Accepté |
+| [0007](0007-garde-fous-de-la-base-complete.md) | Garde-fous de la base complète face aux anomalies de la source | Accepté |
